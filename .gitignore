@@ -1,0 +1,11 @@
+# 密钥与运行时数据，禁止提交
+config/llm.env
+data/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 构建产物与临时文件
+.trae-html-share-packages/
+*.log

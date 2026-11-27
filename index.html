@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>企业运营分析智能体 · 工作台</title>
+    <link rel="stylesheet" href="css/styles.css?v=14" />
+  </head>
+  <body>
+    <!-- 单页应用：左侧导航常驻，右侧按 view-chat / view-tasks / view-config 切换 -->
+    <div id="app">
+      <!-- ============ 左侧导航栏 ============ -->
+      <aside class="sidebar">
+        <div class="sidebar__top">
+          <div class="brand"><span class="brand__dot"></span>DeepSeek Agent</div>
+          <div class="build-tag" id="buildTag">v14</div>
+        </div>
+
+        <div class="sidebar__new">
+          <button class="btn-new" id="btnNewChat">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M8 3v10M3 8h10" />
+            </svg>
+            <span>新建对话</span>
+          </button>
+        </div>
+
+        <nav class="sidebar__nav">
+          <div class="nav-item active" data-view="chat">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M2.5 3.5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6l-3.5 3v-3h-1a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" stroke-linejoin="round" />
+            </svg>
+            <span>AI 对话</span>
+          </div>
+          <div class="nav-item" data-view="tasks">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4h10M3 8h10M3 12h6" />
+            </svg>
+            <span>任务</span>
+            <span class="badge" id="taskBadge">4</span>
+          </div>
+          <div class="nav-item" data-view="config">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="8" cy="8" r="2" />
+              <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M3.3 12.7l1-1M11.7 4.3l1-1" stroke-linecap="round" />
+            </svg>
+            <span>配置</span>
+          </div>
+        </nav>
+
+        <div class="sidebar__divider"></div>
+
+        <div class="project-header">
+          <span class="project-header__title" id="projectToggle">
+            项目
+            <svg class="icon" style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- 项目搜索 / 创建 -->
+        <div class="project-search">
+          <input type="text" id="projectKeyword" placeholder="输入项目名称，按 Q4 财报分析" />
+          <div class="project-search__actions">
+            <button class="btn-primary-sm" id="btnCreateProject">创建</button>
+          </div>
+        </div>
+
+        <!-- 项目列表：由 JS 调 /api/projects 渲染 -->
+        <div class="project-list" id="projectList"></div>
+
+        <div class="sidebar__divider"></div>
+
+        <!-- 历史对话：仅展示有消息的会话，点击可恢复上下文 -->
+        <div class="history">
+          <div class="history__head">历史对话</div>
+          <div class="history__list" id="historyList"></div>
+        </div>
+      </aside>
+
+      <!-- ============ 主区域 ============ -->
+      <main class="main">
+        <!-- ===== AI 对话视图 ===== -->
+        <section class="view active" id="view-chat">
+          <div class="topbar">
+            <div class="breadcrumb" id="chatCrumb">
+              <span class="current" id="crumbAgentName">企业运营分析智能体</span>
+              <span class="sep">/</span>
+              <span id="chatCrumbTail">新对话</span>
+            </div>
+            <div class="topbar__actions">
+              <button class="btn btn-link" id="btnClearChat">
+                <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 4h10M3 8h10M3 12h6" />
+                </svg>
+                清空对话
+              </button>
+            </div>
+          </div>
+
+          <!-- 对话分支切换条：存在分支时显示 -->
+          <div class="branch-bar" id="branchBar" style="display:none"></div>
+
+          <div class="chat-scroll">
+            <!-- 空状态：推荐任务 -->
+            <div class="chat-empty" id="chatEmpty">
+              <h1 class="agent-title" id="agentTitle">企业运营分析智能体</h1>
+              <p class="agent-desc" id="agentDesc">
+                面向企业内部研发、运营与法务团队的多工具协同智能体，擅长结构化拆解与企业知识库检索。
+              </p>
+              <p class="agent-meta" id="agentMeta">当前模型：Qwen-Max 企业版 · 已启用 3 项工具 · 挂载 2 个知识库</p>
+
+              <div class="rec-title">推荐企业任务标签</div>
+              <div class="rec-grid">
+                <button class="rec-card" data-prompt="请基于本年度季度经营数据，按照核心指标波动归因模板拆解经营健康度报告。">
+                  <span class="rec-card__tag tag-blue">经营分析</span>
+                  <div class="rec-card__name">经营指标与指标归因</div>
+                  <div class="rec-card__desc">请基于本年度季度经营数据，按照核心指标波动归因模板拆解经营健康度报告。</div>
+                </button>
+                <button class="rec-card" data-prompt="将产品侧的宽带优先级需求拆解为研发模块、接口契约与验收测试用例集。">
+                  <span class="rec-card__tag tag-purple">需求方案</span>
+                  <div class="rec-card__name">企业团PRD需求拆解</div>
+                  <div class="rec-card__desc">将产品侧的宽带优先级需求拆解为研发模块、接口契约与验收测试用例集。</div>
+                </button>
+                <button class="rec-card" data-prompt="检查该供应商框架协议中的责任、付款触发及知识产权归属风险。">
+                  <span class="rec-card__tag tag-green">法务合规</span>
+                  <div class="rec-card__name">采购合同合规预审</div>
+                  <div class="rec-card__desc">检查该供应商框架协议中的责任、付款触发及知识产权归属风险。</div>
+                </button>
+                <button class="rec-card" data-prompt="帮我编写查询近 30 天各区域 SaaS 续费率与净留存率（NDR）的 PostgreSQL 语句。">
+                  <span class="rec-card__tag tag-orange">数据工程</span>
+                  <div class="rec-card__name">SQL 预测口径生成</div>
+                  <div class="rec-card__desc">帮我编写查询近 30 天各区域 SaaS 续费率与净留存率（NDR）的 PostgreSQL 语句。</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- 对话态：回答内容由 JS 调 /api/chat 渲染 -->
+            <div class="chat-conv" id="chatConv" style="display:none"></div>
+          </div>
+
+          <!-- 底部输入区 -->
+          <div class="composer">
+            <div class="composer__inner">
+              <div class="composer__box">
+                <textarea id="chatInput" placeholder="输入企业任务或业务问题，按 Enter 发送，Shift + Enter 换行。"></textarea>
+                <div class="composer__bar">
+                  <div class="composer__left">
+                    <span class="composer__hint">Enter 发送 · Shift + Enter 换行</span>
+                  </div>
+                  <div class="composer__right">
+                    <select class="model-select" id="chatModel" title="选择推理模型"></select>
+                    <span class="project-chip" id="projectChip" style="display:none">
+                      <svg class="icon" style="width:12px;height:12px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>
+                      <span id="projectChipText">项目：Q4 财报分析</span>
+                    </span>
+                    <button class="btn-send" id="btnSend">
+                      发送
+                      <svg class="icon chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== 任务管理视图 ===== -->
+        <section class="view" id="view-tasks">
+          <div class="topbar">
+            <div class="breadcrumb">
+              <span>工作台</span>
+              <span class="sep">/</span>
+              <span class="current">任务管理</span>
+            </div>
+            <div class="topbar__actions">
+              <button class="btn btn-primary" id="btnNewTask">
+                <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+                新建任务
+              </button>
+            </div>
+          </div>
+
+          <div class="task-wrap">
+            <div class="task-inner">
+              <!-- 统计卡片：数值由 /api/tasks 返回填充 -->
+              <div class="stats">
+                <div class="stat-card">
+                  <div>
+                    <div class="stat-card__label">全部任务</div>
+                    <div class="stat-card__value" id="statAll">-</div>
+                  </div>
+                </div>
+                <div class="stat-card active">
+                  <div>
+                    <div class="stat-card__label">进行中</div>
+                    <div class="stat-card__value" id="statDoing">-</div>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <div>
+                    <div class="stat-card__label">待处理</div>
+                    <div class="stat-card__value" id="statTodo">-</div>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <div>
+                    <div class="stat-card__label">已完成</div>
+                    <div class="stat-card__value" id="statDone">-</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="table-card">
+                <div class="table-toolbar">
+                  <div class="tabs" id="taskTabs">
+                    <div class="tab active" data-filter="all">全部 <span class="count" id="cntAll">-</span></div>
+                    <div class="tab" data-filter="doing">进行中 <span class="count" id="cntDoing">-</span></div>
+                    <div class="tab" data-filter="todo">待处理 <span class="count" id="cntTodo">-</span></div>
+                    <div class="tab" data-filter="done">已完成 <span class="count" id="cntDone">-</span></div>
+                  </div>
+                  <div class="search-box">
+                    <svg class="s-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                      <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" />
+                    </svg>
+                    <input type="text" placeholder="搜索任务名称…" id="taskSearch" />
+                  </div>
+                </div>
+
+                <table class="task-table">
+                  <thead>
+                    <tr>
+                      <th>任务名称</th>
+                      <th>所属项目</th>
+                      <th>优先级</th>
+                      <th>状态</th>
+                      <th>更新时间</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <!-- 任务行：由 JS 调 /api/tasks 渲染 -->
+                  <tbody id="taskTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== 配置视图 ===== -->
+        <section class="view" id="view-config">
+          <div class="topbar">
+            <div class="breadcrumb">
+              <span>工作台</span>
+              <span class="sep">/</span>
+              <span class="current">智能体配置</span>
+            </div>
+            <div class="topbar__actions">
+              <button class="btn btn-default" id="btnTestConfig">
+                <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 2l4 6v4l4 2V8l4-6" />
+                </svg>
+                测试模型
+              </button>
+              <button class="btn btn-default" id="btnResetConfig">
+                <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 8a4 4 0 1 1-1.2-2.8M12 3v3h-3" />
+                </svg>
+                恢复默认
+              </button>
+              <button class="btn btn-primary" id="btnSaveConfig">保存配置</button>
+            </div>
+          </div>
+
+          <div class="config-wrap">
+            <div class="config-inner">
+              <div class="section">
+                <h2 class="section__title">基础信息与模型参数</h2>
+                <p class="section__subtitle">定义智能体名称、默认推理模型、采样温度及系统级角色约束。</p>
+
+                <div class="form-item">
+                  <label class="form-label">智能体名称</label>
+                  <input class="form-control" type="text" id="cfgName" />
+                </div>
+
+                <div class="form-item">
+                  <label class="form-label">默认推理模型</label>
+                  <div class="select-wrap">
+                    <select class="form-control" id="cfgModel"></select>
+                  </div>
+                </div>
+
+                <div class="form-item">
+                  <label class="form-label">职责说明</label>
+                  <input class="form-control" type="text" id="cfgDuty" />
+                </div>
+
+                <div class="form-item">
+                  <label class="form-label">温度系数（Temperature）</label>
+                  <div class="slider-row">
+                    <div style="flex:1"></div>
+                    <div class="slider-value" id="tempValue">0.3</div>
+                  </div>
+                  <input type="range" class="slider" id="tempSlider" min="0" max="1" step="0.1" value="0.3" />
+                  <div class="slider-scale">
+                    <span>严谨确定 (0.0)</span>
+                    <span>均衡 (0.5)</span>
+                    <span>发散创意 (1.0)</span>
+                  </div>
+                </div>
+
+                <div class="form-item">
+                  <label class="form-label">最大输出 Tokens</label>
+                  <input class="form-control" type="number" id="cfgTokens" min="1" />
+                </div>
+
+                <div class="form-item">
+                  <label class="form-label">系统提示词（System Prompt）</label>
+                  <textarea class="form-control" id="cfgPrompt"></textarea>
+                </div>
+              </div>
+
+              <div class="section">
+                <h2 class="section__title">能力插件与工具权限</h2>
+                <p class="section__subtitle">控制智能体在执行对话任务时可调用的内部工具链。</p>
+
+                <!-- 工具开关：data-tool 对应后端 tools 字典的 key -->
+                <div class="toggle-card">
+                  <div class="toggle-row">
+                    <div class="toggle-row__text">
+                      <div class="toggle-row__name">文档向量化解析</div>
+                      <div class="toggle-row__desc">支持对上传的 PDF、Word 和 Excel 表格进行解析并结构化输出可检索。</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" data-tool="doc_parse" /><span class="switch__track"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div class="toggle-row__text">
+                      <div class="toggle-row__name">企业知识库 RAG 检索</div>
+                      <div class="toggle-row__desc">将智能检索已挂载的企业知识库，将片段注入生成式文案。</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" data-tool="rag" /><span class="switch__track"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div class="toggle-row__text">
+                      <div class="toggle-row__name">SQL 数据查询工具</div>
+                      <div class="toggle-row__desc">基于预声明的只读表单生成可执行的 PostgreSQL 统计口径解析。</div>
+                    </div>
+                    <label class="switch"><input type="checkbox" data-tool="sql_tool" /><span class="switch__track"></span></label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 配置调试：用当前表单参数真实调用一次模型 -->
+              <div class="section" id="testSection" style="display:none">
+                <h2 class="section__title">配置调试结果</h2>
+                <p class="section__subtitle" id="testMeta"></p>
+                <div class="answer" id="testBody"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 任务详情抽屉：长任务步骤、进度与回溯 -->
+    <div class="drawer" id="taskDrawer" hidden>
+      <div class="drawer__mask" data-close></div>
+      <aside class="drawer__panel">
+        <header class="drawer__head">
+          <div class="drawer__heading">
+            <div class="drawer__title" id="taskDrawerTitle">任务详情</div>
+            <div class="drawer__meta" id="taskDrawerMeta"></div>
+          </div>
+          <button class="icon-btn" data-close title="关闭">
+            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </header>
+
+        <div class="drawer__progress">
+          <div class="progress"><div class="progress__bar" id="taskProgressBar"></div></div>
+          <span class="progress__text" id="taskProgressText">0/0 步已完成</span>
+        </div>
+
+        <div class="drawer__actions">
+          <button class="btn btn-default" id="btnPlanTask">生成执行计划</button>
+          <button class="btn btn-primary" id="btnRunTask">开始执行</button>
+          <button class="btn btn-default" id="btnStopTask">中止执行</button>
+        </div>
+
+        <div class="drawer__steps" id="taskSteps"></div>
+
+        <p class="drawer__hint">每完成一步都会立即保存进度；任务中断后可回溯到任意已完成步骤继续执行。</p>
+      </aside>
+    </div>
+
+    <!-- 新建任务弹窗 -->
+    <div class="modal" id="taskModal" hidden>
+      <div class="modal__mask" data-close></div>
+      <div class="modal__panel">
+        <div class="modal__title">新建任务</div>
+        <label class="form-label">任务名称</label>
+        <input class="form-control" id="taskNameInput" placeholder="请输入任务名称，如：Q1 华东区续费率复盘" />
+        <div class="modal__row">
+          <div>
+            <label class="form-label">优先级</label>
+            <select class="form-control" id="taskPriority">
+              <option value="高">高</option>
+              <option value="中" selected>中</option>
+              <option value="低">低</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">所属项目</label>
+            <input class="form-control" id="taskProject" value="默认工作区" />
+          </div>
+        </div>
+        <div class="modal__actions">
+          <button class="btn btn-default" data-close>取消</button>
+          <button class="btn btn-primary" id="btnCreateTaskConfirm">创建</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通用二次确认弹窗（检查点回溯等） -->
+    <div class="modal" id="confirmModal" hidden>
+      <div class="modal__mask" data-close></div>
+      <div class="modal__panel" style="width: 380px">
+        <div class="modal__title">确认操作</div>
+        <p class="modal__text" id="confirmText"></p>
+        <div class="modal__actions">
+          <button class="btn btn-default" data-close>取消</button>
+          <button class="btn btn-primary" id="btnConfirmOk">确认回溯</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/app.js?v=14"></script>
+  </body>
+</html>
